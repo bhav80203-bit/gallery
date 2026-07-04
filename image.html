@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<title>Responsive Image Gallery</title>
+	<style>
+		:root{--bg:#0f1724;--card:#0b1220;--accent:#06b6d4;--muted:#94a3b8}
+		*{box-sizing:border-box}
+		body{margin:0;font-family:Inter,system-ui,Arial,Helvetica,sans-serif;background:linear-gradient(180deg,#071024 0%,#071827 100%);color:#e6eef6}
+		/* Navbar */
+		.nav{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;background:rgba(3,7,18,0.45);backdrop-filter:blur(6px);position:sticky;top:0;z-index:10}
+		.brand{display:flex;gap:12px;align-items:center}
+		.logo{width:40px;height:40px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:700}
+		nav a{color:var(--muted);text-decoration:none;margin-left:18px}
+		.controls{display:flex;gap:10px;align-items:center}
+		.search{padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+
+		/* Filters */
+		.filters{display:flex;gap:8px;flex-wrap:wrap;padding:16px 20px}
+		.filter-btn{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);padding:8px 12px;border-radius:999px;cursor:pointer;transition:all .18s}
+		.filter-btn.active{background:var(--accent);color:#04263a;border:1px solid transparent;transform:translateY(-2px)}
+
+		/* Grid */
+		.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;padding:12px 20px 80px}
+		.card{position:relative;overflow:hidden;border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);cursor:pointer}
+		.card img{width:100%;height:220px;object-fit:cover;display:block;transition:transform .5s ease}
+		.card:hover img{transform:scale(1.08)}
+		.tag{position:absolute;left:10px;bottom:10px;background:rgba(3,7,18,0.6);padding:6px 10px;border-radius:999px;font-size:13px;color:var(--muted)}
+
+		/* Lightbox */
+		.lightbox{position:fixed;inset:0;background:rgba(2,6,23,0.85);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+		.lightbox.open{display:flex}
+		.lightbox-content{max-width:1100px;width:100%;max-height:90vh;display:flex;align-items:center;gap:12px}
+		.lb-img{flex:1;background:#000;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+		.lb-img img{max-width:100%;max-height:90vh;object-fit:contain}
+		.lb-side{width:80px;display:flex;flex-direction:column;gap:8px;align-items:center}
+		.btn{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);padding:8px;border-radius:8px;color:var(--muted);cursor:pointer}
+		.close{position:absolute;top:18px;right:18px}
+
+		/* Responsive tweaks */
+		@media(max-width:640px){.controls{display:none}.lb-side{display:none}.card img{height:160px}}
+	</style>
+</head>
+<body>
+	<header class="nav">
+		<div class="brand">
+			<div class="logo">IG</div>
+			<div>
+				<div style="font-weight:700">ImageGallery</div>
+				<div style="font-size:12px;color:var(--muted)">Responsive • Filter • Lightbox</div>
+			</div>
+		</div>
+		<div class="controls">
+			<input class="search" id="search" placeholder="Search category..." />
+			<nav>
+				<a href="#" onclick="filterBy('all');return false">All</a>
+				<a href="#" onclick="filterBy('nature');return false">Nature</a>
+				<a href="#" onclick="filterBy('cars');return false">Cars</a>
+				<a href="#" onclick="filterBy('animals');return false">Animals</a>
+				<a href="#" onclick="filterBy('food');return false">Food</a>
+			</nav>
+		</div>
+	</header>
+
+	<section class="filters" id="filters"></section>
+
+	<main class="gallery" id="gallery"></main>
+
+	<div class="lightbox" id="lightbox" role="dialog" aria-hidden="true">
+		<button class="btn close" id="lb-close">Close</button>
+		<div class="lightbox-content">
+			<div class="lb-img" id="lb-img"><img src="" alt="" /></div>
+			<div class="lb-side">
+				<button class="btn" id="prev">Prev</button>
+				<button class="btn" id="next">Next</button>
+			</div>
+		</div>
+	</div>
+
+	<script>
+		// Data: 20+ images with categories. Using picsum.photos with ids
+		const images = [
+			{id:1015,cat:'nature'},{id:1021,cat:'nature'},{id:1003,cat:'nature'},{id:1039,cat:'nature'},
+			{id:237,cat:'animals'},{id:582,cat:'animals'},{id:433,cat:'animals'},{id:593,cat:'animals'},
+			{id:1011,cat:'cars'},{id:1043,cat:'cars'},{id:1050,cat:'cars'},{id:1074,cat:'cars'},
+			{id:1084,cat:'food'},{id:1080,cat:'food'},{id:1060,cat:'food'},{id:1056,cat:'food'},
+			{id:1069,cat:'architecture'},{id:1006,cat:'architecture'},{id:1027,cat:'travel'},{id:1035,cat:'travel'},
+			{id:1041,cat:'misc'},{id:1025,cat:'misc'}
+		];
+
+		const cats = Array.from(new Set(['all',...images.map(i=>i.cat)]));
+
+		const gallery = document.getElementById('gallery');
+		const filtersEl = document.getElementById('filters');
+
+		function buildFilters(){
+			cats.forEach(c=>{
+				const btn = document.createElement('button');
+				btn.className='filter-btn'+(c==='all'?' active':'');
+				btn.textContent = c.charAt(0).toUpperCase()+c.slice(1);
+				btn.dataset.cat = c;
+				btn.addEventListener('click',()=>{document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');filterBy(c)});
+				filtersEl.appendChild(btn);
+			})
+		}
+
+		function render(gdata){
+			gallery.innerHTML='';
+			gdata.forEach((item,idx)=>{
+				const div = document.createElement('div');div.className='card';div.dataset.index=idx;div.dataset.cat=item.cat;
+				const img = document.createElement('img');img.src=`https://picsum.photos/id/${item.id}/800/600`;
+				img.alt = item.cat;
+				const tag = document.createElement('span');tag.className='tag';tag.textContent = item.cat;
+				div.appendChild(img);div.appendChild(tag);
+				div.addEventListener('click',()=>openLightbox(idx, gdata));
+				gallery.appendChild(div);
+			})
+		}
+
+		// initial
+		buildFilters();
+		render(images);
+
+		function filterBy(cat){
+			if(cat==='all'){render(images);return}
+			const filtered = images.filter(i=>i.cat===cat);
+			render(filtered);
+		}
+
+		// Lightbox
+		const lb = document.getElementById('lightbox');
+		const lbImg = document.querySelector('#lb-img img');
+		let currentIndex = 0;let currentSet = images;
+
+		function openLightbox(idx,set){currentIndex=idx;currentSet=set;showImage();lb.classList.add('open');lb.setAttribute('aria-hidden','false')}
+		function closeLightbox(){lb.classList.remove('open');lb.setAttribute('aria-hidden','true')}
+		function showImage(){const it=currentSet[currentIndex];lbImg.src=`https://picsum.photos/id/${it.id}/1200/900`;lbImg.alt=it.cat}
+		document.getElementById('lb-close').addEventListener('click',closeLightbox);
+		document.getElementById('prev').addEventListener('click',()=>{currentIndex=(currentIndex-1+currentSet.length)%currentSet.length;showImage()});
+		document.getElementById('next').addEventListener('click',()=>{currentIndex=(currentIndex+1)%currentSet.length;showImage()});
+		lb.addEventListener('click',(e)=>{if(e.target===lb)closeLightbox()});
+		document.addEventListener('keydown',(e)=>{if(lb.classList.contains('open')){if(e.key==='Escape')closeLightbox();if(e.key==='ArrowLeft')document.getElementById('prev').click();if(e.key==='ArrowRight')document.getElementById('next').click()}});
+
+		// search filter
+		document.getElementById('search').addEventListener('input',e=>{
+			const q = e.target.value.trim().toLowerCase();
+			if(!q){render(images);return}
+			const filtered = images.filter(it=>it.cat.includes(q));
+			render(filtered);
+		});
+	</script>
+</body>
+</html>
